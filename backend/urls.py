@@ -19,6 +19,6 @@ from django.urls import path, include
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/", include("users_generic.urls")),
-    path("apiViewSet/", include("users_viewset.urls")),
+    path("api_generic/", include("users_generic.urls")),
+    path("api_ModelViewSet/", include("users_viewset.urls")),
 ]

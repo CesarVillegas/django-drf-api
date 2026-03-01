@@ -1,112 +1,195 @@
-## Los 4 métodos para crear APIs en Django
+## APIs en Django
 
-### 1. Function-Based Views (FBV) con @api_view
-Es el enfoque más básico. Defines funciones normales de Python decoradas con @api_view indicando qué métodos HTTP acepta.
+Las formas de crear APIs en Django
 
+### Nivel 1: ¿Qué librería/herramienta usas?
 
-~~~python
-@api_view(["GET", "POST"])
-def producto_list(request):
-    if request.method == "GET":
-        ...
-    elif request.method == "POST":
-        ...
-~~~
+Aquí están las 3 opciones principales:
 
+<table>
+    <tr>
+        <td><strong>Herramienta</strong></td>
+        <td><strong>Descripción</strong></td>
+    </tr>
+    <tr>
+        <td>Django REST Framework (DRF)</td>
+        <td>La más popular, para APIs REST</td>
+    </tr>
+    <tr>
+        <td>Django Ninja</td>   
+        <td>Más moderna, basada en type hints</td>
+    </tr>
+    <tr>
+        <td>Graphene-Django</td>
+        <td>Para APIs GraphQL</td>
+    </tr>
+</table>
 
-### 2. Class-Based Views con APIView
-Organiza los métodos HTTP como métodos de una clase (get, post, put, delete). Permite aplicar permisos y autenticación a nivel de clase con atributos como permission_classes.
+### Nivel 2: Dentro de DRF, ¿cómo escribes las vistas?
 
-~~~python
-class ProductoListAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+Una vez que eliges DRF, tienes 4 formas de escribir los endpoints, de menor a mayor abstracción:
 
-    def get(self, request): ...
-    def post(self, request): ...
-~~~
-
-**Úsalo cuando:** necesitas organización orientada a objetos, quieres reutilizar lógica mediante herencia, o tienes endpoints que mezclan múltiples acciones no estándar. Tiene más estructura que FBV pero sigue siendo bastante explícito.
-
-
-### 3. Mixins + GenericAPIView
-
-DRF provee mixins que ya implementan las operaciones CRUD. Solo los combinas con GenericAPIView y defines el modelo y serializer. Cada mixin aporta un comportamiento: ListModelMixin, CreateModelMixin, RetrieveModelMixin, etc.
-
-~~~python
-class ProductoListView(ListModelMixin, CreateModelMixin, GenericAPIView):
-    queryset = Producto.objects.all()
-    serializer_class = ProductoSerializer
-
-    def get(self, request): return self.list(request)
-    def post(self, request): return self.create(request)
-~~~
-
-**Úsalo cuando:** quieres CRUD estándar pero solo para algunas operaciones (por ejemplo, listar y crear pero no eliminar). Te da control granular sobre qué operaciones expones sin escribir la lógica desde cero.
-
-
-### 4. ViewSets + Router
-
-El nivel más alto de abstracción. Un ViewSet agrupa toda la lógica CRUD en una sola clase, y un Router genera las URLs automáticamente. Con ModelViewSet obtienes los 5 endpoints CRUD completos sin escribir casi nada.
-
-~~~python
-class ProductoViewSet(ModelViewSet):
-    queryset = Producto.objects.all()
-    serializer_class = ProductoSerializer
-
-# En urls.py:
-router = DefaultRouter()
-router.register("productos", ProductoViewSet)
-~~~
-
-**Esto genera automáticamente:** GET /productos/, POST /productos/, GET /productos/{id}/, PUT /productos/{id}/, PATCH /productos/{id}/, DELETE /productos/{id}/.
-
-**Úsalo cuando:** necesitas un CRUD completo estándar y quieres el mínimo de código posible. Es el más productivo pero el menos flexible.
+<table>
+    <tr>
+        <td><strong>Forma</strong></td>
+        <td><strong>Cuándo usarla</strong></td>
+    </tr>   
+    <tr>
+        <td>@api_view (FBV)</td>
+        <td>APIs simples, lógica personalizada</td> 
+    </tr>
+    <tr>
+        <td>APIView (CBV)</td>
+        <td>Más control, lógica mediana</td>
+    </tr>
+    <tr>
+        <td>GenericAPIView + Mixins</td>
+        <td>Operaciones CRUD reutilizables</td>
+    </tr>
+    <tr>
+        <td><b>ViewSets + Routers</b></td>
+        <td><b>CRUD completo con mínimo código</b></td>
+    </tr>
+</table>
 
 
+### Resumen claro
 
-### ¿Cuál elegir?
+Las 4 formas (**FBV, APIView, Mixins, ViewSets**) no son alternativas a DRF, sino estilos que existen dentro de DRF.
 
-La decisión depende principalmente de dos factores: cuánto control necesitas y cuánto código quieres escribir.
-En proyectos reales lo más común es mezclar enfoques: usar ModelViewSet para los recursos CRUD estándar (usuarios, productos, categorías) y caer a APIView o FBV para endpoints especiales como /login, /exportar-excel, o cualquier acción que no encaje en el patrón list/create/retrieve/update/destroy.
-
-
-El camino de aprendizaje recomendado es ir de FBV → APIView → Mixins → ViewSets, ya que cada nivel construye sobre el anterior y entenderlos de abajo hacia arriba te permite saber exactamente qué hace cada abstracción.
-
-
-¿Qué usar en producción?
-La respuesta corta es: ViewSets para la mayoría de recursos, APIView para los casos especiales.
-
-La regla práctica
-Si el endpoint es CRUD estándar → ModelViewSet
-
-
-Recursos como usuarios, productos, órdenes, categorías. **Son el 70-80% de una API típica** y no tiene sentido escribir código repetitivo para ellos.
-Si el endpoint tiene lógica de negocio específica → APIView
-Cosas como **/login, /cambiar-password, /generar-reporte, /procesar-pago**. Aquí la abstracción de ViewSet estorba más de lo que ayuda.
-
-
-
-
-### La combinación más común en proyectos reales
-python
-
-~~~python
-# ViewSet para CRUD estándar
-class ProductoViewSet(ModelViewSet):
-    queryset = Producto.objects.all()
-    serializer_class = ProductoSerializer
-    permission_classes = [IsAuthenticated]
-    filter_backends = [SearchFilter, OrderingFilter]
-
-# APIView para lógica específica
-class ProcesarPagoAPIView(APIView):
-    def post(self, request):
-        # lógica compleja de pago, validaciones, llamadas externas...
-
-~~~
-
-
+En producción la combinación más común es **DRF + ViewSets**, porque con pocas líneas tienes un CRUD completo y bien estructurado.
 
 
 ### Resumen concreto
-Si estuvieras arrancando un proyecto en producción hoy, la estructura recomendada sería usar ModelViewSet como base, sobreescribir solo lo que necesitas cambiar (por ejemplo get_queryset para filtrar por usuario, o perform_create para asignar el owner automáticamente), y reservar APIView para los endpoints que tienen lógica que no encaja en el modelo CRUD. Los FBV y los Mixins en producción son menos frecuentes: los FBV quedan para scripts o utilidades internas, y los Mixins son útiles solo cuando quieres un ViewSet que exponga algunas operaciones pero no todas (por ejemplo, solo lectura).
+Si estuvieras arrancando un proyecto en producción hoy, la estructura recomendada sería usar **ModelViewSet** como base, sobreescribir solo lo que necesitas cambiar (por ejemplo get_queryset para filtrar por usuario, o perform_create para asignar el owner automáticamente), y reservar APIView para los endpoints que tienen lógica que no encaja en el modelo CRUD. Los FBV y los Mixins en producción son menos frecuentes: los FBV quedan para scripts o utilidades internas, y los Mixins son útiles solo cuando quieres un ViewSet que exponga algunas operaciones pero no todas (por ejemplo, solo lectura).
+
+### Endpoints generados automáticamente
+
+<table>
+<tr>
+<td>Método</td>
+<td>URL</td>
+<td>Acción</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/users/</td>
+<td>Listar usuarios</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/users/</td>
+<td>Crear usuario</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/users/{id}/</td>
+<td>Ver usuario</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td>/users/{id}/</td>
+<td>Actualizar completo</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/users/{id}/</td>
+<td>Actualizar parcial</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td>/users/{id}/</td>
+<td>Eliminar</td>
+</tr>
+</table>
+
+
+## Estructura de carpetas django-drf-api-patterns
+
+~~~
+django-drf-api-patterns/
+├── backend/  (django proyecto)
+├── frontend/ (no utilizado)
+├── venv/
+~~~
+
+### ViewSets + Routers	CRUD completo con mínimo código
+http://127.0.0.1:8000/api_ModelViewSet/users/
+
+### GenericAPIView + Mixins
+http://127.0.0.1:8000/api/users/
+
+
+CRUD completo (pequeño o grande)
+→ ModelViewSet
+
+CRUD parcial (solo algunas operaciones)
+→ GenericAPIView + Mixins
+
+Endpoint con lógica específica / no-CRUD
+→ APIView
+
+
+
+# Detalle
+
+### Nivel 1:  Hay tres formas principales de generar APIs en Django:
+
+### 1. Django REST Framework (DRF) ⭐ La más usada en producción
+
+La librería más popular y robusta para construir APIs REST en Django. Ofrece serializers, viewsets, autenticación, permisos, paginación y browsable API (interfaz web para probar endpoints). Es la opción estándar de la industria.
+
+
+	pip install djangorestframework
+
+
+###  2. Django Ninja
+
+Alternativa moderna basada en type hints de Python (similar a FastAPI). Genera documentación automática con OpenAPI/Swagger. Más rápida y con menos código boilerplate que DRF.
+
+
+	pip install django-ninja
+
+
+###  3. GraphQL con Graphene-Django
+
+Para APIs GraphQL en lugar de REST. Permite al cliente pedir exactamente los datos que necesita, evitando over-fetching o under-fetching. Ideal cuando hay múltiples clientes con necesidades distintas.
+
+	pip install graphene-django
+
+
+### ¿Cuál se usa más en producción?
+
+* Django REST Framework (DRF) domina ampliamente en producción por varias razones: tiene una comunidad enorme, documentación extensa, soporte maduro, integración con JWT/OAuth, y prácticamente cualquier empresa que use Django para APIs lo tiene instalado. Es casi un estándar de facto.
+* Django Ninja está creciendo rápido y es preferido en proyectos nuevos donde se valora la velocidad y el uso de type hints modernos.
+* Graphene queda para casos específicos donde GraphQL es una necesidad real del proyecto.
+
+
+
+
+<!-- 
+This repository demonstrates three common API design patterns:
+
+1. GenericAPIView for small APIs
+2. ViewSet for large CRUD APIs
+3. APIView for special endpoints
+
+Each example uses the same User model for comparison.
+
+
+	django-drf-api-patterns/
+	├── backend/  (solo contiene carpeta config)
+	│	├── config/  (proyecto django)
+	│   		├── config/          # settings, urls
+	│   		├── users_generic/
+	│   		├── users_viewset/
+	│   		├── users_special/
+	│   		├── manage.py
+	│   		├── requirements.txt
+	│   		└── db.sqlite3
+	│
+	├── venv/                # local, NO se sube
+	├── .gitignore
+	└── README.md
+
+--> 
